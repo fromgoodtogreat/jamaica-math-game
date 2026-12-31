@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ジャマイカ - 算数計算パズル</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tone.js for synthesized sound effects -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <!-- Google Fonts: M PLUS Rounded 1c & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    body {
+      font-family: 'M PLUS Rounded 1c', 'Inter', sans-serif;
+      background: radial-gradient(circle at top, #fffbeb 0%, #fef3c7 45%, #fde68a 100%);
+      min-height: 100vh;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* ジャマイカ本体のプラスチックケース風スタイル */
+    .jamaica-case {
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.85), rgba(241, 245, 249, 0.7));
+      box-shadow:
+        0 18px 36px -12px rgba(120, 53, 15, 0.25),
+        inset 0 2px 6px rgba(255, 255, 255, 0.95),
+        inset 0 -6px 14px rgba(148, 163, 184, 0.25);
+      border: 4px solid rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(8px);
+    }
+
+    /* 黒いサイコロ（目標の数） */
+    .die-black {
+      background: linear-gradient(145deg, #334155 0%, #0f172a 100%);
+      color: #ffffff;
+      box-shadow:
+        0 8px 16px -4px rgba(15, 23, 42, 0.45),
+        inset 0 2px 3px rgba(255, 255, 255, 0.25),
+        inset 0 -3px 6px rgba(0, 0, 0, 0.6);
+      border: 2px solid #475569;
+    }
+
+    /* 白いサイコロ（計算に使う数） */
+    .die-white {
+      background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%);
+      color: #0f172a;
+      box-shadow:
+        0 8px 15px -3px rgba(15, 23, 42, 0.2),
+        0 3px 0 #cbd5e1,
+        inset 0 2px 3px rgba(255, 255, 255, 1);
+      border: 2px solid #e2e8f0;
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .die-white:hover:not(:disabled) {
+      transform: translate(-50%, -50%) scale(1.08);
+      border-color: #f59e0b;
+      box-shadow:
+        0 10px 20px -4px rgba(245, 158, 11, 0.35),
+        0 3px 0 #fbbf24;
+    }
+
+    .die-white:active:not(:disabled) {
+      transform: translate(-50%, -50%) scale(0.95);
+      box-shadow: 0 2px 4px rgba(15, 23, 42, 0.15);
+    }
+
+    /* 使用済みの白いサイコロ */
+    .die-used {
+      background: linear-gradient(145deg, #e2e8f0 0%, #cbd5e1 100%);
+      color: #94a3b8;
+      box-shadow: inset 0 3px 6px rgba(15, 23, 42, 0.15);
+      border: 2px dashed #94a3b8;
+      transform: translate(-50%, -50%) scale(0.92);
+      cursor: not-allowed;
+    }
+
+    /* サイコロを振るアニメーション */
+    @keyframes rollShake {
+      0% { transform: translate(-50%, -50%) rotate(0deg) scale(1); }
+      20% { transform: translate(-50%, -50%) rotate(-18deg) scale(1.08); }
+      45% { transform: translate(-50%, -50%) rotate(16deg) scale(0.94); }
+      70% { transform: translate(-50%, -50%) rotate(-10deg) scale(1.04); }
+      100% { transform: translate(-50%, -50%) rotate(0deg) scale(1); }
+    }
+
+    .rolling {
+      animation: rollShake 0.42s ease-in-out;
+    }
+
+    /* ケース全体を揺らすアニメーション */
+    @keyframes caseShake {
+      0%, 100% { transform: rotate(0deg); }
+      20% { transform: rotate(-3deg) scale(1.01); }
+      40% { transform: rotate(3deg) scale(0.99); }
+      60% { transform: rotate(-2deg); }
+      80% { transform: rotate(2deg); }
+    }
+
+    .case-shaking {
+      animation: caseShake 0.4s ease-in-out;
+    }
+
+    /* エラー・注意時の軽い揺れ */
+    @keyframes gentleWiggle {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+
+    .wiggle {
+      animation: gentleWiggle 0.25s ease-in-out;
+    }
+
+    /* 演算子ボタンの立体スタイル */
+    .op-btn {
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.14);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .op-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.14);
+    }
+
+    /* 紙吹雪キャンバス */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 60;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <!-- 紙吹雪エフェクト用キャンバス -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- メインコンテナ -->
+  <div class="max-w-xl mx-auto px-3 sm:px-5 py-4 sm:py-6 flex flex-col gap-4">
+    <!-- ヘッダー -->
+    <header class="flex items-center justify-between gap-2 bg-white/80 backdrop-blur-md rounded-2xl px-4 py-3 shadow-sm border border-amber-200/70">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-white font-extrabold text-xl shadow-md">
+          J
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-800 leading-tight">
+            ジャマイカ
+          </h1>
+          <p class="text-[11px] sm:text-xs font-bold text-amber-700">
+            5つの白サイコロで黒の合計を作ろう！
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <!-- 正解数バッジ -->
+        <div class="flex items-center gap-1 bg-amber-100 text-amber-900 px-2.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm border border-amber-200" title="正解した問題数">
+          <span>🏆</span>
+          <span id="score-display">0</span>
+        </div>
+
+        <!-- 効果音トグル -->
+        <button
+          id="sound-toggle"
+          type="button"
+          class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors text-base"
+          aria-label="効果音のオン・オフ"
+          title="効果音 ON/OFF"
+        >
+          🔊
+        </button>
+
+        <!-- ルール説明ボタン -->
+        <button
+          id="rules-btn"
+          type="button"
+          class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs sm:text-sm transition-colors"
+        >
+          ルール
+        </button>
+      </div>
+    </header>
+
+    <!-- おもちゃ本体（7つのサイコロエリア）＋ 目標表示 -->
+    <section class="bg-white/75 backdrop-blur-md rounded-3xl p-4 sm:p-5 shadow-md border border-amber-200/80 flex flex-col items-center gap-3">
+      <!-- 目標ナンバーバナー -->
+      <div class="w-full flex items-center justify-between bg-slate-900 text-white rounded-2xl px-4 py-2.5 shadow-inner">
+        <div class="flex items-center gap-2">
+          <span class="text-xs sm:text-sm font-bold text-slate-300">もくひょうの数</span>
+          <span id="target-breakdown" class="text-xs bg-slate-800 text-amber-300 px-2 py-0.5 rounded-lg font-bold border border-slate-700">
+            20 + 4
+          </span>
+        </div>
+        <div class="flex items-baseline gap-1">
+          <span class="text-xs text-slate-400 font-bold">=</span>
+          <span id="target-number" class="text-3xl sm:text-4xl font-extrabold text-amber-400 tracking-tight">24</span>
+        </div>
+      </div>
+
+      <!-- 六角形レイアウトのジャマイカ本体 -->
+      <div id="jamaica-case" class="jamaica-case relative w-full max-w-[285px] sm:max-w-[315px] aspect-square rounded-full my-1">
+        <!-- 黒サイコロ同士をつなぐ補助ライン（目標の和であることを直感的に示す） -->
+        <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100">
+          <!-- 外側のガイドリング -->
+          <circle cx="50" cy="50" r="34" fill="none" stroke="rgba(148, 163, 184, 0.25)" stroke-width="1.2" stroke-dasharray="3 3" />
+          <!-- 黒サイコロ（中央と上）を結ぶ線 -->
+          <line x1="50" y1="50" x2="50" y2="16" stroke="rgba(245, 158, 11, 0.6)" stroke-width="2.5" stroke-linecap="round" />
+        </svg>
+
+        <!-- 中央の黒サイコロ（10の位: 10〜60） -->
+        <div
+          id="die-black-tens"
+          class="die-black absolute w-[24%] h-[24%] rounded-2xl flex flex-col items-center justify-center -translate-x-1/2 -translate-y-1/2 select-none"
+          style="left: 50%; top: 50%;"
+          aria-label="黒いサイコロ（10の位）"
+        >
+          <span class="text-[9px] font-bold text-amber-300/90 leading-none mb-0.5">黒</span>
+          <span id="black-tens-val" class="text-2xl sm:text-3xl font-extrabold leading-none">20</span>
+        </div>
+
+        <!-- 上の黒サイコロ（1の位: 1〜6） -->
+        <div
+          id="die-black-ones"
+          class="die-black absolute w-[22%] h-[22%] rounded-2xl flex flex-col items-center justify-center -translate-x-1/2 -translate-y-1/2 select-none"
+          style="left: 50%; top: 16%;"
+          aria-label="黒いサイコロ（1の位）"
+        >
+          <span class="text-[9px] font-bold text-amber-300/90 leading-none mb-0.5">黒</span>
+          <span id="black-ones-val" class="text-2xl sm:text-3xl font-extrabold leading-none">4</span>
+        </div>
+
+        <!-- 周囲の白いサイコロ5つ（タップして式に入力） -->
+        <button
+          type="button"
+          data-die-index="0"
+          class="white-die-btn die-white absolute w-[22.5%] h-[22.5%] rounded-2xl flex items-center justify-center -translate-x-1/2 -translate-y-1/2 text-2xl sm:text-3xl font-extrabold cursor-pointer"
+          style="left: 79.4%; top: 33%;"
+          aria-label="白いサイコロ1"
+        >1</button>
+
+        <button
+          type="button"
+          data-die-index="1"
+          class="white-die-btn die-white absolute w-[22.5%] h-[22.5%] rounded-2xl flex items-center justify-center -translate-x-1/2 -translate-y-1/2 text-2xl sm:text-3xl font-extrabold cursor-pointer"
+          style="left: 79.4%; top: 67%;"
+          aria-label="白いサイコロ2"
+        >2</button>
+
+        <button
+          type="button"
+          data-die-index="2"
+          class="white-die-btn die-white absolute w-[22.5%] h-[22.5%] rounded-2xl flex items-center justify-center -translate-x-1/2 -translate-y-1/2 text-2xl sm:text-3xl font-extrabold cursor-pointer"
+          style="left: 50%; top: 84%;"
+          aria-label="白いサイコロ3"
+        >3</button>
+
+        <button
+          type="button"
+          data-die-index="3"
+          class="white-die-btn die-white absolute w-[22.5%] h-[22.5%] rounded-2xl flex items-center justify-center -translate-x-1/2 -translate-y-1/2 text-2xl sm:text-3xl font-extrabold cursor-pointer"
+          style="left: 20.6%; top: 67%;"
+          aria-label="白いサイコロ4"
+        >4</button>
+
+        <button
+          type="button"
+          data-die-index="4"
+          class="white-die-btn die-white absolute w-[22.5%] h-[22.5%] rounded-2xl flex items-center justify-center -translate-x-1/2 -translate-y-1/2 text-2xl sm:text-3xl font-extrabold cursor-pointer"
+          style="left: 20.6%; top: 33%;"
+          aria-label="白いサイコロ5"
+        >6</button>
+      </div>
+
+      <!-- アクションボタン行（振る・ヒント・答え） -->
+      <div class="w-full grid grid-cols-3 gap-2 pt-1">
+        <button
+          id="roll-btn"
+          type="button"
+          class="op-btn col-span-1 sm:col-span-1 bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-amber-950 font-extrabold py-2.5 px-3 rounded-2xl text-xs sm:text-sm flex items-center justify-center gap-1.5"
+        >
+          <span>🎲</span>
+          <span>振る！</span>
+        </button>
+
+        <button
+          id="hint-btn"
+          type="button"
+          class="op-btn bg-sky-100 hover:bg-sky-200 text-sky-900 font-bold py-2.5 px-3 rounded-2xl text-xs sm:text-sm flex items-center justify-center gap-1"
+        >
+          <span>💡</span>
+          <span>ヒント</span>
+        </button>
+
+        <button
+          id="answer-btn"
+          type="button"
+          class="op-btn bg-rose-100 hover:bg-rose-200 text-rose-900 font-bold py-2.5 px-3 rounded-2xl text-xs sm:text-sm flex items-center justify-center gap-1"
+        >
+          <span>👀</span>
+          <span>答えを見る</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 式の組み立てエリア -->
+    <section class="bg-white/90 backdrop-blur-md rounded-3xl p-4 shadow-md border border-amber-200/80 flex flex-col gap-3">
+      <!-- ステータスバー（残りサイコロ数 & メッセージ） -->
+      <div class="flex items-center justify-between text-xs sm:text-sm font-bold">
+        <div id="remaining-badge" class="px-2.5 py-1 rounded-xl bg-amber-100 text-amber-800">
+          白いサイコロ：あと 5 こ
+        </div>
+        <div id="feedback-msg" class="text-slate-500 text-right truncate max-w-[55%]">
+          白サイコロをタップして式を作ろう
+        </div>
+      </div>
+
+      <!-- 式のディスプレイ -->
+      <div
+        id="formula-box"
+        class="min-h-[64px] bg-slate-50 border-2 border-slate-200 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 overflow-x-auto"
+      >
+        <div id="formula-tokens" class="flex items-center flex-wrap gap-1.5 text-xl sm:text-2xl font-extrabold text-slate-800">
+          <span class="text-slate-400 text-sm sm:text-base font-bold">ここに式が入ります…</span>
+        </div>
+        <div id="live-result" class="shrink-0 pl-2 border-l-2 border-slate-200 text-right min-w-[68px]">
+          <div class="text-[10px] font-bold text-slate-400">計算結果</div>
+          <div id="live-result-val" class="text-xl sm:text-2xl font-extrabold text-slate-400">?</div>
+        </div>
+      </div>
+
+      <!-- 演算子キーパッド -->
+      <div class="grid grid-cols-4 gap-2">
+        <button type="button" data-op="+" class="op-key op-btn bg-indigo-500 hover:bg-indigo-600 text-white font-extrabold text-2xl py-3 rounded-2xl">＋</button>
+        <button type="button" data-op="-" class="op-key op-btn bg-indigo-500 hover:bg-indigo-600 text-white font-extrabold text-2xl py-3 rounded-2xl">−</button>
+        <button type="button" data-op="*" class="op-key op-btn bg-indigo-500 hover:bg-indigo-600 text-white font-extrabold text-2xl py-3 rounded-2xl">×</button>
+        <button type="button" data-op="/" class="op-key op-btn bg-indigo-500 hover:bg-indigo-600 text-white font-extrabold text-2xl py-3 rounded-2xl">÷</button>
+
+        <button type="button" data-op="(" class="op-key op-btn bg-slate-200 hover:bg-slate-300 text-slate-800 font-extrabold text-xl py-2.5 rounded-2xl">(</button>
+        <button type="button" data-op=")" class="op-key op-btn bg-slate-200 hover:bg-slate-300 text-slate-800 font-extrabold text-xl py-2.5 rounded-2xl">)</button>
+        <button id="backspace-btn" type="button" class="op-btn bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-sm sm:text-base py-2.5 rounded-2xl">⌫ 1つ消す</button>
+        <button id="clear-btn" type="button" class="op-btn bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold text-sm sm:text-base py-2.5 rounded-2xl">C クリア</button>
+      </div>
+    </section>
+
+    <!-- ヒント / 解答 / 見つけた別解 表示エリア -->
+    <section id="info-panel" class="hidden bg-white/90 backdrop-blur-md rounded-3xl p-4 shadow-md border border-sky-200 flex flex-col gap-2">
+      <div class="flex items-center justify-between">
+        <h2 id="info-title" class="text-sm font-extrabold text-sky-900 flex items-center gap-1.5">
+          <span>💡</span> <span>ヒント</span>
+        </h2>
+        <button id="close-info-btn" type="button" class="text-xs font-bold text-slate-400 hover:text-slate-600 px-2 py-1">
+          閉じる ✕
+        </button>
+      </div>
+      <div id="info-content" class="text-sm sm:text-base font-bold text-slate-700 leading-relaxed"></div>
+    </section>
+
+    <!-- この問題で見つけた式リスト -->
+    <section id="found-panel" class="hidden bg-emerald-50/90 backdrop-blur-md rounded-3xl p-4 shadow-sm border border-emerald-200 flex flex-col gap-2">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs sm:text-sm font-extrabold text-emerald-800">
+          ✨ この問題で見つけた式
+        </h2>
+        <span id="found-count" class="text-xs font-bold bg-emerald-200 text-emerald-900 px-2 py-0.5 rounded-lg">1こ</span>
+      </div>
+      <ul id="found-list" class="flex flex-col gap-1.5 text-sm sm:text-base font-extrabold text-emerald-950"></ul>
+    </section>
+  </div>
+
+  <!-- 正解モーダル（ジャマイカ！達成時） -->
+  <div id="victory-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border-4 border-amber-300 text-center flex flex-col items-center gap-4">
+      <div class="w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center text-4xl shadow-inner">
+        🎉
+      </div>
+      <div>
+        <h2 class="text-2xl font-extrabold text-amber-600">ジャマイカ！正解！</h2>
+        <p class="text-xs sm:text-sm font-bold text-slate-500 mt-1">みごとに目標の数を作れました！</p>
+      </div>
+      <div id="victory-formula" class="w-full bg-amber-50 border-2 border-amber-200 rounded-2xl py-3 px-4 text-xl font-extrabold text-slate-800 break-all">
+        (6 + 4 - 2) × 3 × 1 = 24
+      </div>
+      <div class="w-full flex flex-col gap-2">
+        <button
+          id="next-problem-btn"
+          type="button"
+          class="op-btn w-full bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-amber-950 font-extrabold py-3 rounded-2xl text-base"
+        >
+          🎲 つぎの問題へ！
+        </button>
+        <button
+          id="find-another-btn"
+          type="button"
+          class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-2xl text-sm transition-colors"
+        >
+          べつの式もさがしてみる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ルール説明モーダル -->
+  <div id="rules-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border-2 border-amber-200 flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xl font-extrabold text-slate-800 flex items-center gap-2">
+          <span>🎲</span> ジャマイカのあそびかた
+        </h2>
+        <button id="close-rules-btn" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">
+          ✕
+        </button>
+      </div>
+      <ol class="space-y-2.5 text-sm font-bold text-slate-700 leading-relaxed list-decimal list-inside">
+        <li>
+          <span class="text-slate-900">黒いサイコロ2つの合計</span>が「もくひょうの数」です。（例：20 と 4 → <span class="text-amber-600">24</span>）
+        </li>
+        <li>
+          <span class="text-slate-900">白いサイコロ5つの数字</span>を、<span class="text-rose-600 underline decoration-2">すべて1回ずつ</span>使って計算します。
+        </li>
+        <li>
+          使える記号は <span class="px-1.5 py-0.5 bg-indigo-100 text-indigo-800 rounded">＋</span> <span class="px-1.5 py-0.5 bg-indigo-100 text-indigo-800 rounded">−</span> <span class="px-1.5 py-0.5 bg-indigo-100 text-indigo-800 rounded">×</span> <span class="px-1.5 py-0.5 bg-indigo-100 text-indigo-800 rounded">÷</span> と <span class="px-1.5 py-0.5 bg-slate-200 text-slate-800 rounded">( )</span> です。
+        </li>
+        <li>
+          数字をくっつけて2けたにする（例：1と3で「13」）ことはできません。
+        </li>
+        <li>
+          このアプリでは、<span class="text-emerald-700">必ず答えが存在する問題</span>だけが出題されます。困ったら「ヒント」を使ってみましょう！
+        </li>
+      </ol>
+      <p class="text-xs text-slate-400 font-bold">
+        ※ パソコンではキーボードの数字（1〜6）や記号（+ - * / ( ) Backspace）でも入力できます。
+      </p>
+      <button
+        id="ok-rules-btn"
+        type="button"
+        class="op-btn w-full bg-slate-800 hover:bg-slate-700 text-white font-extrabold py-3 rounded-2xl text-sm"
+      >
+        わかった！あそぶ
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 有理数（分数）演算ヘルパー
+    //    浮動小数点誤差（例: 1/3 * 3 = 0.999999999）を完全に防ぐため分数で計算します
+    // =========================================================================
+    function gcd(a, b) {
+      a = Math.abs(a);
+      b = Math.abs(b);
+      while (b !== 0) {
+        const t = b;
+        b = a % b;
+        a = t;
+      }
+      return a === 0 ? 1 : a;
+    }
+
+    function makeFrac(n, d = 1) {
+      if (d === 0) return null;
+      if (n === 0) return { n: 0, d: 1 };
+      if (d < 0) {
+        n = -n;
+        d = -d;
+      }
+      const g = gcd(n, d);
+      return { n: n / g, d: d / g };
+    }
+
+    function addFrac(a, b) {
+      return makeFrac(a.n * b.d + b.n * a.d, a.d * b.d);
+    }
+
+    function subFrac(a, b) {
+      return makeFrac(a.n * b.d - b.n * a.d, a.d * b.d);
+    }
+
+    function mulFrac(a, b) {
+      return makeFrac(a.n * b.n, a.d * b.d);
+    }
+
+    function divFrac(a, b) {
+      if (b.n === 0) return null;
+      return makeFrac(a.n * b.d, a.d * b.n);
+    }
+
+    function formatFrac(f) {
+      if (!f) return 'エラー';
+      if (f.d === 1) return String(f.n);
+      // 割り切れない分数は小数第2位までか分数表記で分かりやすく表示
+      const dec = f.n / f.d;
+      if (Number.isInteger(dec * 100)) {
+        return String(dec);
+      }
+      return `${f.n}/${f.d}`;
+    }
+
+    // =========================================================================
+    // 2. ジャマイカ自動ソルバー（必ず解ける問題の保証 & ヒント・解答生成用）
+    // =========================================================================
+    function opPrecedence(op) {
+      if (!op) return 3; // 単体の数字
+      if (op === '*' || op === '/') return 2;
+      return 1; // '+' または '-'
+    }
+
+    function displayOpSymbol(op) {
+      if (op === '*') return '×';
+      if (op === '/') return '÷';
+      if (op === '-') return '−';
+      return '＋';
+    }
+
+    /**
+     * 2つの式ノードを演算子で結合し、必要最小限のカッコだけを付けます
+     */
+    function combineExpr(left, right, op) {
+      const p = opPrecedence(op);
+      const pL = opPrecedence(left.op);
+      const pR = opPrecedence(right.op);
+
+      let leftStr = left.expr;
+      if (pL < p) {
+        leftStr = `(${leftStr})`;
+      }
+
+      let rightStr = right.expr;
+      if (pR < p || ((op === '-' || op === '/') && pR === p)) {
+        rightStr = `(${rightStr})`;
+      }
+
+      return `${leftStr} ${displayOpSymbol(op)} ${rightStr}`;
+    }
+
+    /**
+     * 与えられた5つの数字と目標値に対して、最大 maxSolutions 個の解を探索します
+     */
+    function solveJamaica(numbers, target, maxSolutions = 3) {
+      const solutions = [];
+      const seenExprs = new Set();
+
+      const initialNodes = numbers.map((num) => ({
+        val: makeFrac(num, 1),
+        expr: String(num),
+        op: null,
+        firstStep: null
+      }));
+
+      function dfs(nodes) {
+        if (solutions.length >= maxSolutions) return;
+
+        if (nodes.length === 1) {
+          const v = nodes[0].val;
+          if (v.d === 1 && v.n === target) {
+            if (!seenExprs.has(nodes[0].expr)) {
+              seenExprs.add(nodes[0].expr);
+              solutions.push({
+                expr: nodes[0].expr,
+                firstStep: nodes[0].firstStep
+              });
+            }
+          }
+          return;
+        }
+
+        const n = nodes.length;
+        // 同じ値のペアを重複探索しないための簡易キャッシュ
+        const triedPairs = new Set();
+
+        for (let i = 0; i < n; i++) {
+          for (let j = i + 1; j < n; j++) {
+            const a = nodes[i];
+            const b = nodes[j];
+
+            const key1 = `${a.val.n}/${a.val.d}|${b.val.n}/${b.val.d}`;
+            const key2 = `${b.val.n}/${b.val.d}|${a.val.n}/${a.val.d}`;
+            const pairKey = key1 < key2 ? key1 : key2;
+            if (triedPairs.has(pairKey)) continue;
+            triedPairs.add(pairKey);
+
+            // 残りのノード配列を作成
+            const rest = [];
+            for (let k = 0; k < n; k++) {
+              if (k !== i && k !== j) rest.push(nodes[k]);
+            }
+
+            // 候補となる6パターンの演算（小学生にも分かりやすい +, *, - を優先）
+            const candidates = [];
+
+            // a + b
+            candidates.push({ val: addFrac(a.val, b.val), left: a, right: b, op: '+' });
+            // a * b
+            candidates.push({ val: mulFrac(a.val, b.val), left: a, right: b, op: '*' });
+
+            // a - b と b - a（負にならない方を先に試す）
+            const subAB = subFrac(a.val, b.val);
+            const subBA = subFrac(b.val, a.val);
+            if (subAB.n >= 0) {
+              candidates.push({ val: subAB, left: a, right: b, op: '-' });
+              if (subBA.n !== subAB.n) {
+                candidates.push({ val: subBA, left: b, right: a, op: '-' });
+              }
+            } else {
+              candidates.push({ val: subBA, left: b, right: a, op: '-' });
+              candidates.push({ val: subAB, left: a, right: b, op: '-' });
+            }
+
+            // a / b と b / a
+            const divAB = divFrac(a.val, b.val);
+            if (divAB) {
+              candidates.push({ val: divAB, left: a, right: b, op: '/' });
+            }
+            const divBA = divFrac(b.val, a.val);
+            if (divBA && !(a.val.n === b.val.n && a.val.d === b.val.d)) {
+              candidates.push({ val: divBA, left: b, right: a, op: '/' });
+            }
+
+            for (const c of candidates) {
+              if (!c.val) continue;
+              const expr = combineExpr(c.left, c.right, c.op);
+              const firstStep =
+                n === 5
+                  ? `${c.left.expr} ${displayOpSymbol(c.op)} ${c.right.expr} = ${formatFrac(c.val)}`
+                  : (c.left.firstStep || c.right.firstStep);
+
+              rest.push({
+                val: c.val,
+                expr,
+                op: c.op,
+                firstStep
+              });
+              dfs(rest);
+              rest.pop();
+
+              if (solutions.length >= maxSolutions) return;
+            }
+          }
+        }
+      }
+
+      dfs(initialNodes);
+      return solutions;
+    }
+
+    // =========================================================================
+    // 3. ユーザーが入力した式の再帰下降パーサー（厳密な分数計算）
+    // =========================================================================
+    function evaluateTokens(tokens) {
+      if (tokens.length === 0) {
+        return { valid: false, reason: 'empty' };
+      }
+
+      let pos = 0;
+
+      function peek() {
+        return tokens[pos] || null;
+      }
+
+      function consume() {
+        return tokens[pos++];
+      }
+
+      function parseExpression() {
+        let left = parseTerm();
+        if (!left) return null;
+
+        while (peek() && peek().type === 'op' && (peek().value === '+' || peek().value === '-')) {
+          const op = consume().value;
+          const right = parseTerm();
+          if (!right) return null;
+          left = op === '+' ? addFrac(left, right) : subFrac(left, right);
+          if (!left) return null;
+        }
+        return left;
+      }
+
+      function parseTerm() {
+        let left = parseFactor();
+        if (!left) return null;
+
+        while (peek() && peek().type === 'op' && (peek().value === '*' || peek().value === '/')) {
+          const op = consume().value;
+          const right = parseFactor();
+          if (!right) return null;
+          if (op === '*') {
+            left = mulFrac(left, right);
+          } else {
+            if (right.n === 0) {
+              throw new Error('DIV_ZERO');
+            }
+            left = divFrac(left, right);
+          }
+          if (!left) return null;
+        }
+        return left;
+      }
+
+      function parseFactor() {
+        const tok = peek();
+        if (!tok) return null;
+
+        if (tok.type === 'num') {
+          consume();
+          return makeFrac(tok.value, 1);
+        }
+
+        if (tok.type === 'op' && tok.value === '(') {
+          consume();
+          const inner = parseExpression();
+          if (!inner) return null;
+          if (!peek() || peek().type !== 'op' || peek().value !== ')') {
+            return null;
+          }
+          consume();
+          return inner;
+        }
+
+        return null;
+      }
+
+      try {
+        const result = parseExpression();
+        if (!result || pos !== tokens.length) {
+          return { valid: false, reason: 'incomplete' };
+        }
+        return { valid: true, value: result };
+      } catch (err) {
+        if (err.message === 'DIV_ZERO') {
+          return { valid: false, reason: 'div_zero' };
+        }
+        return { valid: false, reason: 'invalid' };
+      }
+    }
+
+    // =========================================================================
+    // 4. サウンドエフェクト（Tone.js による合成音）
+    // =========================================================================
+    let soundEnabled = true;
+    let toneReady = false;
+    let clickSynth = null;
+    let fanfareSynth = null;
+
+    function initAudio() {
+      if (toneReady || !window.Tone) return;
+      try {
+        Tone.start();
+        clickSynth = new Tone.Synth({
+          oscillator: { type: 'triangle' },
+          envelope: { attack: 0.005, decay: 0.08, sustain: 0, release: 0.05 }
+        }).toDestination();
+        clickSynth.volume.value = -10;
+
+        fanfareSynth = new Tone.PolySynth(Tone.Synth, {
+          oscillator: { type: 'sine' },
+          envelope: { attack: 0.01, decay: 0.25, sustain: 0.1, release: 0.4 }
+        }).toDestination();
+        fanfareSynth.volume.value = -8;
+        toneReady = true;
+      } catch (e) {
+        // オーディオ初期化エラーは無視して動作継続
+      }
+    }
+
+    function playSound(type) {
+      if (!soundEnabled) return;
+      initAudio();
+      if (!toneReady) return;
+
+      try {
+        const now = Tone.now();
+        if (type === 'die') {
+          clickSynth.triggerAttackRelease('E5', '32n', now);
+        } else if (type === 'op') {
+          clickSynth.triggerAttackRelease('C5', '32n', now);
+        } else if (type === 'back') {
+          clickSynth.triggerAttackRelease('A4', '32n', now);
+        } else if (type === 'error') {
+          clickSynth.triggerAttackRelease('G3', '16n', now);
+        } else if (type === 'roll') {
+          const notes = ['C4', 'E4', 'G4', 'B4', 'D5'];
+          notes.forEach((n, idx) => {
+            clickSynth.triggerAttackRelease(n, '64n', now + idx * 0.055);
+          });
+        } else if (type === 'win') {
+          fanfareSynth.triggerAttackRelease(['C5', 'E5', 'G5'], '8n', now);
+          fanfareSynth.triggerAttackRelease(['E5', 'G5', 'C6'], '4n', now + 0.15);
+        }
+      } catch (e) {
+        // 再生エラーは無視
+      }
+    }
+
+    // =========================================================================
+    // 5. 紙吹雪（Confetti）アニメーション
+    // =========================================================================
+    const confettiCanvas = document.getElementById('confetti-canvas');
+    const confettiCtx = confettiCanvas.getContext('2d');
+    let confettiParticles = [];
+    let confettiAnimId = null;
+
+    function resizeConfettiCanvas() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+    }
+
+    function launchConfetti() {
+      resizeConfettiCanvas();
+      const colors = ['#f59e0b', '#ef4444', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899'];
+      confettiParticles = [];
+      for (let i = 0; i < 85; i++) {
+        confettiParticles.push({
+          x: window.innerWidth / 2 + (Math.random() - 0.5) * 120,
+          y: window.innerHeight * 0.35,
+          vx: (Math.random() - 0.5) * 12,
+          vy: -Math.random() * 10 - 4,
+          size: Math.random() * 7 + 5,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rot: Math.random() * 360,
+          vrot: (Math.random() - 0.5) * 14,
+          life: 1.0
+        });
+      }
+
+      if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+      animateConfetti();
+    }
+
+    function animateConfetti() {
+      confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      let active = false;
+
+      for (const p of confettiParticles) {
+        if (p.life <= 0) continue;
+        active = true;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.28; // 重力
+        p.rot += p.vrot;
+        p.life -= 0.012;
+
+        confettiCtx.save();
+        confettiCtx.translate(p.x, p.y);
+        confettiCtx.rotate((p.rot * Math.PI) / 180);
+        confettiCtx.globalAlpha = Math.max(0, p.life);
+        confettiCtx.fillStyle = p.color;
+        confettiCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+        confettiCtx.restore();
+      }
+
+      if (active) {
+        confettiAnimId = requestAnimationFrame(animateConfetti);
+      } else {
+        confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        confettiAnimId = null;
+      }
+    }
+
+    // =========================================================================
+    // 6. ゲームの状態管理とUI更新
+    // =========================================================================
+    const state = {
+      blackTens: 20,
+      blackOnes: 4,
+      target: 24,
+      whiteDice: [1, 2, 3, 4, 6],
+      tokens: [], // { type: 'num', value: number, dieIndex: number } | { type: 'op', value: string }
+      solutions: [],
+      foundFormulas: [],
+      solvedCurrentRoll: false,
+      score: 0
+    };
+
+    // DOM要素の取得
+    const jamaicaCaseEl = document.getElementById('jamaica-case');
+    const blackTensValEl = document.getElementById('black-tens-val');
+    const blackOnesValEl = document.getElementById('black-ones-val');
+    const targetBreakdownEl = document.getElementById('target-breakdown');
+    const targetNumberEl = document.getElementById('target-number');
+    const whiteDieBtns = Array.from(document.querySelectorAll('.white-die-btn'));
+    const formulaBoxEl = document.getElementById('formula-box');
+    const formulaTokensEl = document.getElementById('formula-tokens');
+    const liveResultValEl = document.getElementById('live-result-val');
+    const remainingBadgeEl = document.getElementById('remaining-badge');
+    const feedbackMsgEl = document.getElementById('feedback-msg');
+    const scoreDisplayEl = document.getElementById('score-display');
+    const infoPanelEl = document.getElementById('info-panel');
+    const infoTitleEl = document.getElementById('info-title');
+    const infoContentEl = document.getElementById('info-content');
+    const foundPanelEl = document.getElementById('found-panel');
+    const foundCountEl = document.getElementById('found-count');
+    const foundListEl = document.getElementById('found-list');
+    const victoryModalEl = document.getElementById('victory-modal');
+    const victoryFormulaEl = document.getElementById('victory-formula');
+    const rulesModalEl = document.getElementById('rules-modal');
+    const soundToggleEl = document.getElementById('sound-toggle');
+
+    function randomInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    /**
+     * 必ず解が存在するランダムなジャマイカの問題を生成します
+     */
+    function rollNewProblem(animate = true) {
+      let tens, ones, target, whites, sols;
+      let attempts = 0;
+
+      // 解が存在するまでランダムにサイコロを振り直す（通常1〜2回で見つかります）
+      do {
+        tens = randomInt(1, 6) * 10;
+        ones = randomInt(1, 6);
+        target = tens + ones;
+        whites = [
+          randomInt(1, 6),
+          randomInt(1, 6),
+          randomInt(1, 6),
+          randomInt(1, 6),
+          randomInt(1, 6)
+        ];
+        sols = solveJamaica(whites, target, 3);
+        attempts++;
+      } while (sols.length === 0 && attempts < 100);
+
+      state.blackTens = tens;
+      state.blackOnes = ones;
+      state.target = target;
+      state.whiteDice = whites;
+      state.tokens = [];
+      state.solutions = sols;
+      state.foundFormulas = [];
+      state.solvedCurrentRoll = false;
+
+      // ヒント・解答パネルを隠す
+      infoPanelEl.classList.add('hidden');
+      foundPanelEl.classList.add('hidden');
+      victoryModalEl.classList.add('hidden');
+      victoryModalEl.classList.remove('flex');
+
+      if (animate) {
+        playSound('roll');
+        jamaicaCaseEl.classList.remove('case-shaking');
+        void jamaicaCaseEl.offsetWidth;
+        jamaicaCaseEl.classList.add('case-shaking');
+
+        const allDice = [
+          document.getElementById('die-black-tens'),
+          document.getElementById('die-black-ones'),
+          ...whiteDieBtns
+        ];
+        allDice.forEach((el) => {
+          el.classList.remove('rolling');
+          void el.offsetWidth;
+          el.classList.add('rolling');
+        });
+      }
+
+      renderAll();
+      setFeedback('白サイコロをタップして式を作ろう！', 'normal');
+    }
+
+    /**
+     * メッセージ表示ヘルパー
+     */
+    function setFeedback(text, type = 'normal') {
+      feedbackMsgEl.textContent = text;
+      feedbackMsgEl.className = 'text-right truncate max-w-[58%] text-xs sm:text-sm font-bold';
+      if (type === 'error') {
+        feedbackMsgEl.classList.add('text-rose-600');
+        formulaBoxEl.classList.remove('wiggle');
+        void formulaBoxEl.offsetWidth;
+        formulaBoxEl.classList.add('wiggle');
+      } else if (type === 'success') {
+        feedbackMsgEl.classList.add('text-emerald-600');
+      } else {
+        feedbackMsgEl.classList.add('text-slate-500');
+      }
+    }
+
+    /**
+     * 使用済みの白サイコロのインデックス集合を返します
+     */
+    function getUsedDieIndices() {
+      const used = new Set();
+      for (const t of state.tokens) {
+        if (t.type === 'num') used.add(t.dieIndex);
+      }
+      return used;
+    }
+
+    /**
+     * トークン列をきれいな数式文字列に変換します
+     */
+    function tokensToDisplayString(tokens) {
+      return tokens
+        .map((t) => {
+          if (t.type === 'num') return String(t.value);
+          if (t.value === '*') return '×';
+          if (t.value === '/') return '÷';
+          if (t.value === '-') return '−';
+          if (t.value === '+') return '＋';
+          return t.value;
+        })
+        .join(' ');
+    }
+
+    /**
+     * 画面全体を再描画します
+     */
+    function renderAll() {
+      // 黒サイコロと目標値の描画
+      blackTensValEl.textContent = state.blackTens;
+      blackOnesValEl.textContent = state.blackOnes;
+      targetBreakdownEl.textContent = `${state.blackTens} + ${state.blackOnes}`;
+      targetNumberEl.textContent = state.target;
+      scoreDisplayEl.textContent = state.score;
+
+      // 白サイコロの描画
+      const usedIndices = getUsedDieIndices();
+      whiteDieBtns.forEach((btn, idx) => {
+        btn.textContent = state.whiteDice[idx];
+        const isUsed = usedIndices.has(idx);
+        btn.disabled = isUsed;
+        if (isUsed) {
+          btn.classList.remove('die-white');
+          btn.classList.add('die-used');
+        } else {
+          btn.classList.remove('die-used');
+          btn.classList.add('die-white');
+        }
+      });
+
+      // 残りサイコロ数バッジの更新
+      const remaining = 5 - usedIndices.size;
+      if (remaining === 0) {
+        remainingBadgeEl.textContent = '✨ 5こ全部つかった！';
+        remainingBadgeEl.className = 'px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-800 text-xs sm:text-sm font-bold';
+      } else {
+        remainingBadgeEl.textContent = `白いサイコロ：あと ${remaining} こ`;
+        remainingBadgeEl.className = 'px-2.5 py-1 rounded-xl bg-amber-100 text-amber-800 text-xs sm:text-sm font-bold';
+      }
+
+      // 式のトークン描画
+      formulaTokensEl.innerHTML = '';
+      if (state.tokens.length === 0) {
+        const placeholder = document.createElement('span');
+        placeholder.className = 'text-slate-400 text-sm sm:text-base font-bold';
+        placeholder.textContent = 'ここに式が入ります…';
+        formulaTokensEl.appendChild(placeholder);
+      } else {
+        state.tokens.forEach((t) => {
+          const span = document.createElement('span');
+          if (t.type === 'num') {
+            span.className = 'px-2.5 py-0.5 rounded-xl bg-white border-2 border-amber-300 text-slate-900 shadow-sm';
+            span.textContent = t.value;
+          } else if (t.value === '(' || t.value === ')') {
+            span.className = 'px-1.5 py-0.5 rounded-lg bg-slate-200 text-slate-700';
+            span.textContent = t.value;
+          } else {
+            span.className = 'px-2 py-0.5 rounded-xl bg-indigo-100 text-indigo-700';
+            span.textContent = displayOpSymbol(t.value);
+          }
+          formulaTokensEl.appendChild(span);
+        });
+      }
+
+      // ライブ計算結果の評価
+      const evalRes = evaluateTokens(state.tokens);
+      if (evalRes.valid) {
+        const valText = formatFrac(evalRes.value);
+        liveResultValEl.textContent = valText;
+
+        const isExactTarget = evalRes.value.d === 1 && evalRes.value.n === state.target;
+        if (isExactTarget && remaining === 0) {
+          liveResultValEl.className = 'text-xl sm:text-2xl font-extrabold text-emerald-600';
+          handleCorrectFormula();
+        } else if (isExactTarget && remaining > 0) {
+          liveResultValEl.className = 'text-xl sm:text-2xl font-extrabold text-amber-600';
+          setFeedback(`おしい！あと ${remaining} こ使おう`, 'normal');
+        } else {
+          liveResultValEl.className = 'text-xl sm:text-2xl font-extrabold text-slate-800';
+        }
+      } else {
+        if (evalRes.reason === 'div_zero') {
+          liveResultValEl.textContent = '×';
+          liveResultValEl.className = 'text-xl sm:text-2xl font-extrabold text-rose-500';
+          setFeedback('0では割れません', 'error');
+        } else {
+          liveResultValEl.textContent = '?';
+          liveResultValEl.className = 'text-xl sm:text-2xl font-extrabold text-slate-400';
+        }
+      }
+
+      // 見つけた式リストの描画
+      if (state.foundFormulas.length > 0) {
+        foundPanelEl.classList.remove('hidden');
+        foundCountEl.textContent = `${state.foundFormulas.length}こ`;
+        foundListEl.innerHTML = '';
+        state.foundFormulas.forEach((fStr) => {
+          const li = document.createElement('li');
+          li.className = 'bg-white/80 border border-emerald-200 rounded-xl px-3 py-1.5';
+          li.textContent = `${fStr} = ${state.target}`;
+          foundListEl.appendChild(li);
+        });
+      }
+    }
+
+    /**
+     * 5つの白サイコロをすべて使って目標の数を作れたときの処理
+     */
+    function handleCorrectFormula() {
+      const exprStr = tokensToDisplayString(state.tokens);
+      const isNewFormula = !state.foundFormulas.includes(exprStr);
+
+      if (isNewFormula) {
+        state.foundFormulas.push(exprStr);
+      }
+
+      if (!state.solvedCurrentRoll) {
+        state.solvedCurrentRoll = true;
+        state.score += 1;
+        scoreDisplayEl.textContent = state.score;
+      }
+
+      playSound('win');
+      launchConfetti();
+      setFeedback('ジャマイカ！大正解！🎉', 'success');
+
+      victoryFormulaEl.textContent = `${exprStr} = ${state.target}`;
+      victoryModalEl.classList.remove('hidden');
+      victoryModalEl.classList.add('flex');
+    }
+
+    // =========================================================================
+    // 7. 入力ハンドラ（数字・演算子・削除・クリア）
+    // =========================================================================
+    function addNumberToken(dieIndex) {
+      const used = getUsedDieIndices();
+      if (used.has(dieIndex)) return;
+
+      const last = state.tokens[state.tokens.length - 1];
+      // 数字の直後に数字、または「)」の直後に数字は入力不可（2けた連結防止）
+      if (last && (last.type === 'num' || (last.type === 'op' && last.value === ')'))) {
+        playSound('error');
+        setFeedback('記号（＋ − × ÷）を入れてね！', 'error');
+        return;
+      }
+
+      state.tokens.push({
+        type: 'num',
+        value: state.whiteDice[dieIndex],
+        dieIndex
+      });
+      playSound('die');
+      setFeedback('いい調子！', 'normal');
+      renderAll();
+    }
+
+    function addOperatorToken(op) {
+      const last = state.tokens[state.tokens.length - 1];
+
+      if (op === '(') {
+        // 数字や「)」の直後に「(」は入れない
+        if (last && (last.type === 'num' || (last.type === 'op' && last.value === ')'))) {
+          playSound('error');
+          setFeedback('「(」の前には記号を入れてね', 'error');
+          return;
+        }
+      } else if (op === ')') {
+        // 開きカッコが余っているか確認
+        let openCount = 0;
+        for (const t of state.tokens) {
+          if (t.type === 'op' && t.value === '(') openCount++;
+          if (t.type === 'op' && t.value === ')') openCount--;
+        }
+        if (openCount <= 0 || !last || (last.type === 'op' && last.value !== ')')) {
+          playSound('error');
+          setFeedback('「)」の位置を確認してね', 'error');
+          return;
+        }
+      } else {
+        // +, -, *, /
+        if (!last || (last.type === 'op' && last.value === '(')) {
+          playSound('error');
+          setFeedback('先に数字を選んでね', 'error');
+          return;
+        }
+        // すでに演算子が末尾にある場合は上書きして使いやすくする
+        if (last.type === 'op' && last.value !== ')') {
+          state.tokens[state.tokens.length - 1] = { type: 'op', value: op };
+          playSound('op');
+          renderAll();
+          return;
+        }
+      }
+
+      state.tokens.push({ type: 'op', value: op });
+      playSound('op');
+      renderAll();
+    }
+
+    function backspaceToken() {
+      if (state.tokens.length === 0) return;
+      state.tokens.pop();
+      playSound('back');
+      setFeedback('1つ消しました', 'normal');
+      renderAll();
+    }
+
+    function clearTokens() {
+      if (state.tokens.length === 0) return;
+      state.tokens = [];
+      playSound('back');
+      setFeedback('式をクリアしました', 'normal');
+      renderAll();
+    }
+
+    // =========================================================================
+    // 8. イベントリスナー登録
+    // =========================================================================
+    // 白サイコロのクリック/タップ
+    whiteDieBtns.forEach((btn, idx) => {
+      btn.addEventListener('click', () => addNumberToken(idx));
+    });
+
+    // 演算子ボタン
+    document.querySelectorAll('.op-key').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        addOperatorToken(btn.getAttribute('data-op'));
+      });
+    });
+
+    // 消去・クリア
+    document.getElementById('backspace-btn').addEventListener('click', backspaceToken);
+    document.getElementById('clear-btn').addEventListener('click', clearTokens);
+
+    // サイコロを振る
+    document.getElementById('roll-btn').addEventListener('click', () => rollNewProblem(true));
+
+    // ヒント表示
+    document.getElementById('hint-btn').addEventListener('click', () => {
+      playSound('op');
+      infoPanelEl.classList.remove('hidden');
+      infoTitleEl.innerHTML = '<span>💡</span> <span>ヒント</span>';
+      if (state.solutions.length > 0 && state.solutions[0].firstStep) {
+        infoContentEl.innerHTML = `
+          まずは <span class="px-2 py-0.5 bg-sky-100 text-sky-900 rounded-lg">${state.solutions[0].firstStep}</span> を作ってみると、答えに近づけるかも？
+        `;
+      } else {
+        infoContentEl.textContent = 'かけ算を使って、目標の数に近い大きな数から作ってみましょう！';
+      }
+    });
+
+    // 答えを見る
+    document.getElementById('answer-btn').addEventListener('click', () => {
+      playSound('op');
+      infoPanelEl.classList.remove('hidden');
+      infoTitleEl.innerHTML = '<span>👀</span> <span>答えの例</span>';
+      if (state.solutions.length > 0) {
+        const listHtml = state.solutions
+          .map(
+            (s, i) =>
+              `<div class="bg-rose-50 border border-rose-200 rounded-xl px-3 py-1.5 mt-1.5 text-rose-950">例${i + 1}： ${s.expr} = ${state.target}</div>`
+          )
+          .join('');
+        infoContentEl.innerHTML = `
+          <p class="text-xs text-slate-500 mb-1">ほかにも別の作り方があるかもしれません！</p>
+          ${listHtml}
+        `;
+      } else {
+        infoContentEl.textContent = '解答が見つかりませんでした。「振る！」で新しい問題を出してください。';
+      }
+    });
+
+    document.getElementById('close-info-btn').addEventListener('click', () => {
+      infoPanelEl.classList.add('hidden');
+    });
+
+    // 正解モーダルのボタン
+    document.getElementById('next-problem-btn').addEventListener('click', () => {
+      rollNewProblem(true);
+    });
+
+    document.getElementById('find-another-btn').addEventListener('click', () => {
+      victoryModalEl.classList.add('hidden');
+      victoryModalEl.classList.remove('flex');
+      state.tokens = [];
+      renderAll();
+      setFeedback('べつの式をさがしてみよう！', 'normal');
+    });
+
+    // ルールモーダル
+    document.getElementById('rules-btn').addEventListener('click', () => {
+      rulesModalEl.classList.remove('hidden');
+      rulesModalEl.classList.add('flex');
+    });
+    const closeRules = () => {
+      rulesModalEl.classList.add('hidden');
+      rulesModalEl.classList.remove('flex');
+    };
+    document.getElementById('close-rules-btn').addEventListener('click', closeRules);
+    document.getElementById('ok-rules-btn').addEventListener('click', closeRules);
+
+    // 効果音ON/OFF
+    soundToggleEl.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      soundToggleEl.textContent = soundEnabled ? '🔊' : '🔇';
+      if (soundEnabled) playSound('op');
+    });
+
+    // キーボード操作対応（PCで快適に遊ぶため）
+    window.addEventListener('keydown', (e) => {
+      // モーダルが開いているときはEnterで次へ、Escapeで閉じる
+      if (!victoryModalEl.classList.contains('hidden')) {
+        if (e.key === 'Enter') rollNewProblem(true);
+        return;
+      }
+      if (!rulesModalEl.classList.contains('hidden')) {
+        if (e.key === 'Escape') closeRules();
+        return;
+      }
+
+      if (e.key >= '1' && e.key <= '6') {
+        const num = parseInt(e.key, 10);
+        const used = getUsedDieIndices();
+        // 未使用の白サイコロの中から一致する数字を探して入力
+        const matchIdx = state.whiteDice.findIndex((val, idx) => val === num && !used.has(idx));
+        if (matchIdx !== -1) {
+          addNumberToken(matchIdx);
+        }
+      } else if (['+', '-', '*', '/', '(', ')'].includes(e.key)) {
+        addOperatorToken(e.key);
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        backspaceToken();
+      } else if (e.key === 'Escape') {
+        clearTokens();
+      }
+    });
+
+    window.addEventListener('resize', resizeConfettiCanvas);
+
+    // ページ読み込み完了時に最初のランダム問題を出題
+    window.onload = function () {
+      resizeConfettiCanvas();
+      rollNewProblem(false);
+    };
+  </script>
+</body>
+</html>
